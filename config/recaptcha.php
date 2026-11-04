@@ -1,0 +1,7 @@
+<?php
+
+define('RECAPTCHA_SITE_KEY', '6LeJWw4uAAAAAPRj8_2Yw2v3UuYm9YYJXWbAyt65');
+
+define('RECAPTCHA_SECRET_KEY', '6LeJWw4uAAAAAEG79gDrfURx4g-zw7f-_PY1AFTt');
+
+?>
