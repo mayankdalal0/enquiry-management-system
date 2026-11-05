@@ -1,5 +1,6 @@
 
 <?php
+session_start();
 require_once __DIR__ . '/../includes/send-enquiry-mail.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/recaptcha.php';
@@ -200,7 +201,7 @@ if (!$emailSent) {
 
 // echo "Thankyou for contacting us, your enquiry submitted successfully. Our team will reachout to you shortly";
 // Store success message in session
-session_start();
+
 
 $_SESSION['success_message'] =
     'Thankyou for contacting us, your enquiry submitted successfully. Our team will reachout to you shortly.';

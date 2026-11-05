@@ -1,6 +1,6 @@
 
 <?php
-
+require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../config/database.php';
 
 // 1. Search input
@@ -124,6 +124,10 @@ $enquiries = $stmt->fetchAll();
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
         rel="stylesheet"
     >
+    <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"
+>
 </head>
 
 <body class="bg-light">
@@ -134,12 +138,39 @@ $enquiries = $stmt->fetchAll();
 
     <div class="d-flex justify-content-between align-items-center mb-4">
 
-        <div>
+        <!-- <div>
             <h2 class="fw-bold">Enquiry Management</h2>
             <p class="text-muted mb-0">
                 Manage all website enquiries from one place.
             </p>
-        </div>
+        </div> -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <div>
+        <h2>Enquiry Management Dashboard</h2>
+
+        <p class="text-muted mb-0">
+            Welcome,
+            <?= htmlspecialchars($_SESSION['admin_name'], ENT_QUOTES, 'UTF-8') ?>
+        </p>
+        <form action="logout.php" method="POST">
+
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>"
+        >
+
+        <button type="submit" class="btn btn-outline-danger">
+            Logout
+        </button>
+
+    </form>
+    </div>
+
+    
+
+</div>
 
         <span class="badge bg-primary fs-6">
             Total: <?= count($enquiries) ?>
@@ -227,7 +258,7 @@ $enquiries = $stmt->fetchAll();
 
             <div class="table-responsive">
 
-                <table class="table table-hover align-middle">
+                <table class="table table-hover align-middle" id="enquiryTable">
 
     <thead class="table-dark">
         <tr>
@@ -241,7 +272,7 @@ $enquiries = $stmt->fetchAll();
         </tr>
     </thead>
 
-    <tbody>
+    <tbody id="enquiryTableBody">
 
         <?php if (empty($enquiries)): ?>
 
@@ -290,18 +321,58 @@ $enquiries = $stmt->fetchAll();
                         </span>
                     </td>
 
-                    <td>
+                    <!-- <td>
                         <?= htmlspecialchars($enquiry['created_at'], ENT_QUOTES, 'UTF-8') ?>
-                    </td>
-
+                    </td> -->
+<td>
+    <?= date('d-m-Y', strtotime($enquiry['created_at'])) ?>
+</td>
                     <td>
-                        <a
-                            href="view-enquiry.php?id=<?= (int) $enquiry['id'] ?>"
-                            class="btn btn-sm btn-outline-primary"
-                        >
-                            View
-                        </a>
-                    </td>
+    <div class="d-flex gap-2">
+
+        <!-- View Button -->
+        <a
+            href="view-enquiry.php?id=<?= (int) $enquiry['id'] ?>"
+            class="btn btn-sm btn-outline-primary"
+            title="View Enquiry">
+            <i class="bi bi-eye"></i>
+        </a>
+
+        <!-- Edit Button -->
+        <a
+            href="edit-enquiry.php?id=<?= (int) $enquiry['id'] ?>"
+            class="btn btn-sm btn-outline-warning"
+            title="Edit Enquiry">
+            <i class="bi bi-pencil-square"></i>
+        </a>
+
+        <!-- Delete Button -->
+        <form
+            action="delete-enquiry.php"
+            method="POST"
+            onsubmit="return confirm('Are you sure you want to delete this enquiry?');">
+
+            <input
+                type="hidden"
+                name="id"
+                value="<?= (int) $enquiry['id'] ?>">
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+
+            <button
+                type="submit"
+                class="btn btn-sm btn-outline-danger"
+                title="Delete Enquiry">
+                <i class="bi bi-trash"></i>
+            </button>
+
+        </form>
+
+    </div>
+</td>
 
                 </tr>
 
@@ -382,6 +453,139 @@ $enquiries = $stmt->fetchAll();
     </div>
 
 </div>
+<script>
 
+const csrfToken = <?= json_encode($_SESSION['csrf_token']) ?>;
+
+async function refreshEnquiries() {
+
+    console.log('Checking for new enquiries...');
+
+    try {
+
+        const response = await fetch('fetch-enquiries.php', {
+            method: 'GET',
+            cache: 'no-store',
+            headers: {
+                'Accept': 'application/json'
+            }
+        });
+
+        console.log('HTTP status:', response.status);
+
+        if (!response.ok) {
+            throw new Error('Server returned HTTP ' + response.status);
+        }
+
+        const result = await response.json();
+
+        console.log('Server response:', result);
+
+        if (!result.success) {
+            throw new Error(result.message || 'Unable to fetch enquiries.');
+        }
+
+        const tbody = document.getElementById('enquiryTableBody');
+
+        if (!tbody) {
+            throw new Error('enquiryTableBody element not found.');
+        }
+
+        const escapeHTML = value => String(value ?? '').replace(
+            /[&<>"']/g,
+            char => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            })[char]
+        );
+
+        if (result.enquiries.length === 0) {
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center">
+                        No enquiries found.
+                    </td>
+                </tr>
+            `;
+
+            return;
+        }
+
+        tbody.innerHTML = result.enquiries.map(enquiry => {
+
+            const id = Number(enquiry.id);
+
+            const formattedDate = enquiry.created_at
+                .split(' ')[0]
+                .split('-')
+                .reverse()
+                .join('-');
+
+            return `
+                <tr>
+                    <td>${escapeHTML(enquiry.name)}</td>
+                    <td>${escapeHTML(enquiry.email)}</td>
+                    <td>${escapeHTML(enquiry.phone)}</td>
+                    <td>${escapeHTML(enquiry.subject)}</td>
+                    <td>${escapeHTML(enquiry.status)}</td>
+                    <td>${escapeHTML(formattedDate)}</td>
+
+                    <td>
+                        <div class="d-flex gap-2">
+
+                            <a href="view-enquiry.php?id=${id}"
+                               class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-eye"></i>
+                            </a>
+
+                            <a href="edit-enquiry.php?id=${id}"
+                               class="btn btn-sm btn-outline-warning">
+                                <i class="bi bi-pencil-square"></i>
+                            </a>
+
+                            <form action="delete-enquiry.php"
+                                  method="POST"
+                                  onsubmit="return confirm('Are you sure you want to delete this enquiry?');">
+
+                                <input type="hidden" name="id" value="${id}">
+
+                                <input type="hidden"
+                                       name="csrf_token"
+                                       value="${escapeHTML(csrfToken)}">
+
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+
+                            </form>
+
+                        </div>
+                    </td>
+                </tr>
+            `;
+
+        }).join('');
+
+        console.log('Dashboard updated successfully.');
+
+    } catch (error) {
+
+        console.error('Dashboard refresh error:', error);
+
+    }
+}
+
+// Run once immediately
+refreshEnquiries();
+
+// Run again every 10 seconds
+setInterval(refreshEnquiries, 10000);
+
+</script>
 </body>
 </html>
