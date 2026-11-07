@@ -45,6 +45,20 @@ if (!$enquiry) {
     http_response_code(404);
     exit('Enquiry not found.');
 }
+$attachmentSql = "
+    SELECT *
+    FROM enquiry_attachments
+    WHERE enquiry_id = :enquiry_id
+    ORDER BY uploaded_at DESC
+";
+
+$attachmentStmt = $pdo->prepare($attachmentSql);
+
+$attachmentStmt->execute([
+    ':enquiry_id' => $id
+]);
+
+$attachments = $attachmentStmt->fetchAll();
 // Fetch activity history
 $activitySql = "
     SELECT *
@@ -76,7 +90,21 @@ $followupStmt->execute([
 ]);
 
 $followups = $followupStmt->fetchAll();
+// Fetch attachments belonging to this enquiry
+$attachmentSql = "
+    SELECT *
+    FROM enquiry_attachments
+    WHERE enquiry_id = :enquiry_id
+    ORDER BY uploaded_at DESC
+";
 
+$attachmentStmt = $pdo->prepare($attachmentSql);
+
+$attachmentStmt->execute([
+    ':enquiry_id' => $id
+]);
+
+$attachments = $attachmentStmt->fetchAll();
 // 7. Helper function to safely display text
 function escape($value)
 {
@@ -262,7 +290,199 @@ function escape($value)
 
     </div>
 
+<div class="card shadow-sm mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">Uploaded Attachments</h5>
+    </div>
 
+    <div class="card-body">
+
+        <?php if (empty($attachments)): ?>
+
+            <p class="text-muted mb-0">
+                No attachments uploaded with this enquiry.
+            </p>
+
+        <?php else: ?>
+
+            <div class="row g-3">
+
+                <?php foreach ($attachments as $attachment): ?>
+
+                    <?php
+                    $attachmentUrl = 'view-attachment.php?id=' .
+                        (int) $attachment['id'];
+
+                    $mimeType = $attachment['file_type'];
+
+                    $isImage = in_array($mimeType, [
+                        'image/jpeg',
+                        'image/png',
+                        'image/webp'
+                    ], true);
+
+                    $isPdf = $mimeType === 'application/pdf';
+                    ?>
+
+                    <div class="col-12">
+
+                        <div class="border rounded p-3">
+
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+
+                                <div>
+                                    <strong>
+                                        <?= escape($attachment['original_name']) ?>
+                                    </strong>
+
+                                    <div class="text-muted small">
+                                        <?= number_format($attachment['file_size'] / 1024, 1) ?> KB
+                                    </div>
+                                </div>
+
+                                <a
+                                    href="<?= escape($attachmentUrl) ?>&download=1"
+                                    class="btn btn-sm btn-outline-primary"
+                                >
+                                    <i class="bi bi-download"></i>
+                                    Download
+                                </a>
+
+                            </div>
+
+                            <?php if ($isImage): ?>
+
+                                <img
+                                    src="<?= escape($attachmentUrl) ?>"
+                                    alt="<?= escape($attachment['original_name']) ?>"
+                                    class="img-fluid rounded border"
+                                    style="max-height: 300px;"
+                                >
+
+                            <?php elseif ($isPdf): ?>
+
+                                <iframe
+                                    src="<?= escape($attachmentUrl) ?>"
+                                    width="100%"
+                                    height="500"
+                                    class="border rounded"
+                                    title="PDF attachment preview"
+                                ></iframe>
+
+                            <?php else: ?>
+
+                                <div class="text-muted">
+                                    <i class="bi bi-file-earmark-text"></i>
+                                    Preview is not available for this file format.
+                                    Please download the file to view it.
+                                </div>
+
+                            <?php endif; ?>
+
+                        </div>
+
+                    </div>
+
+                <?php endforeach; ?>
+
+            </div>
+
+        <?php endif; ?>
+
+    </div>
+    <div class="card shadow-sm mb-4">
+
+    <!-- <div class="card-header">
+        <h5 class="mb-0">Uploaded Attachments</h5>
+    </div> -->
+
+    <!-- <div class="card-body">
+
+        <?php if (empty($attachments)): ?>
+
+            <p class="text-muted mb-0">
+                No attachments uploaded.
+            </p>
+
+        <?php else: ?>
+
+            <div class="row g-3">
+
+                <?php foreach ($attachments as $attachment): ?>
+
+                    <?php
+                    $url = 'view-attachment.php?id=' .
+                           (int) $attachment['id'];
+
+                    $mime = $attachment['file_type'];
+
+                    $isImage = in_array($mime, [
+                        'image/jpeg',
+                        'image/png',
+                        'image/webp'
+                    ], true);
+
+                    $isPdf = $mime === 'application/pdf';
+                    ?>
+
+                    <div class="col-12">
+
+                        <div class="border rounded p-3">
+
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+
+                                <strong>
+                                    <?= escape($attachment['original_name']) ?>
+                                </strong>
+
+                                <a href="<?= escape($url) ?>&download=1"
+                                   class="btn btn-sm btn-primary">
+                                    <i class="bi bi-download"></i>
+                                    Download
+                                </a>
+
+                            </div>
+
+                            <?php if ($isImage): ?>
+
+                                <img
+                                    src="<?= escape($url) ?>"
+                                    alt="<?= escape($attachment['original_name']) ?>"
+                                    class="img-fluid rounded border"
+                                    style="max-height:350px;"
+                                >
+
+                            <?php elseif ($isPdf): ?>
+
+                                <iframe
+                                    src="<?= escape($url) ?>"
+                                    width="100%"
+                                    height="500"
+                                    class="border rounded">
+                                </iframe>
+
+                            <?php else: ?>
+
+                                <p class="text-muted mb-0">
+                                    Preview unavailable. Download to view this document.
+                                </p>
+
+                            <?php endif; ?>
+
+                        </div>
+
+                    </div>
+
+                <?php endforeach; ?>
+
+            </div>
+
+        <?php endif; ?>
+
+    </div> -->
+
+</div>
+</div>
     <!-- Enquiry Status -->
 
   <div class="card border-0 shadow-sm">

@@ -172,9 +172,12 @@ $enquiries = $stmt->fetchAll();
 
 </div>
 
-        <span class="badge bg-primary fs-6">
-            Total: <?= count($enquiries) ?>
-        </span>
+       <div class="badge bg-primary fs-6">
+    <h4 class="mb-0">
+        Total Enquiries:
+        <span id="totalEnquiries"><?= $totalRecords ?></span>
+    </h4>
+</div>
 
     </div>
 
@@ -463,7 +466,16 @@ async function refreshEnquiries() {
 
     try {
 
-        const response = await fetch('fetch-enquiries.php', {
+        // Preserve current search, status filter and pagination
+        const currentParams = new URLSearchParams(window.location.search);
+
+        const fetchUrl = new URL('fetch-enquiries.php', window.location.href);
+
+        currentParams.forEach((value, key) => {
+            fetchUrl.searchParams.set(key, value);
+        });
+
+        const response = await fetch(fetchUrl, {
             method: 'GET',
             cache: 'no-store',
             headers: {
@@ -491,6 +503,14 @@ async function refreshEnquiries() {
             throw new Error('enquiryTableBody element not found.');
         }
 
+        // Update total enquiries count, if returned by PHP
+        const totalElement = document.getElementById('totalEnquiries');
+
+        if (totalElement && result.totalRecords !== undefined) {
+            totalElement.textContent = result.totalRecords;
+        }
+
+        // Escape dynamic values before inserting them into HTML
         const escapeHTML = value => String(value ?? '').replace(
             /[&<>"']/g,
             char => ({
@@ -515,35 +535,57 @@ async function refreshEnquiries() {
             return;
         }
 
+        // Generate table rows
         tbody.innerHTML = result.enquiries.map(enquiry => {
 
             const id = Number(enquiry.id);
 
             const formattedDate = enquiry.created_at
-                .split(' ')[0]
-                .split('-')
-                .reverse()
-                .join('-');
+                ? enquiry.created_at.split(' ')[0].split('-').reverse().join('-')
+                : '';
+
+            // Status badge classes
+            const badgeClasses = {
+                'New': 'bg-primary',
+                'Contacted': 'bg-info',
+                'In Progress': 'bg-warning text-dark',
+                'Converted': 'bg-success',
+                'Closed': 'bg-secondary'
+            };
+
+            const badgeClass = badgeClasses[enquiry.status] || 'bg-dark';
 
             return `
                 <tr>
+
                     <td>${escapeHTML(enquiry.name)}</td>
+
                     <td>${escapeHTML(enquiry.email)}</td>
+
                     <td>${escapeHTML(enquiry.phone)}</td>
+
                     <td>${escapeHTML(enquiry.subject)}</td>
-                    <td>${escapeHTML(enquiry.status)}</td>
+
+                    <td>
+                        <span class="badge ${badgeClass}">
+                            ${escapeHTML(enquiry.status)}
+                        </span>
+                    </td>
+
                     <td>${escapeHTML(formattedDate)}</td>
 
                     <td>
                         <div class="d-flex gap-2">
 
                             <a href="view-enquiry.php?id=${id}"
-                               class="btn btn-sm btn-outline-primary">
+                               class="btn btn-sm btn-outline-primary"
+                               title="View">
                                 <i class="bi bi-eye"></i>
                             </a>
 
                             <a href="edit-enquiry.php?id=${id}"
-                               class="btn btn-sm btn-outline-warning">
+                               class="btn btn-sm btn-outline-warning"
+                               title="Edit">
                                 <i class="bi bi-pencil-square"></i>
                             </a>
 
@@ -551,14 +593,17 @@ async function refreshEnquiries() {
                                   method="POST"
                                   onsubmit="return confirm('Are you sure you want to delete this enquiry?');">
 
-                                <input type="hidden" name="id" value="${id}">
+                                <input type="hidden"
+                                       name="id"
+                                       value="${id}">
 
                                 <input type="hidden"
                                        name="csrf_token"
                                        value="${escapeHTML(csrfToken)}">
 
                                 <button type="submit"
-                                        class="btn btn-sm btn-outline-danger">
+                                        class="btn btn-sm btn-outline-danger"
+                                        title="Delete">
                                     <i class="bi bi-trash"></i>
                                 </button>
 
@@ -566,6 +611,7 @@ async function refreshEnquiries() {
 
                         </div>
                     </td>
+
                 </tr>
             `;
 
@@ -583,7 +629,7 @@ async function refreshEnquiries() {
 // Run once immediately
 refreshEnquiries();
 
-// Run again every 10 seconds
+// Refresh every 10 seconds
 setInterval(refreshEnquiries, 10000);
 
 </script>

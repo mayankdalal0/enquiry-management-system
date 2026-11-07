@@ -80,6 +80,7 @@ unset($_SESSION['success_message']);
                         <form
                             action="submit-enquiry.php"
                             method="POST"
+                            enctype="multipart/form-data"
                         >
 
                             <!-- CSRF Token -->
@@ -200,7 +201,34 @@ unset($_SESSION['success_message']);
                                 ></textarea>
 
                             </div>
+<!-- File Attachments -->
 
+<div class="mb-4">
+
+    <label for="attachments" class="form-label fw-semibold">
+        Upload Supporting Documents
+    </label>
+
+    <input
+        type="file"
+        name="attachments[]"
+        id="attachments"
+        class="form-control"
+        multiple
+        accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx"
+    >
+
+    <div class="form-text">
+        Allowed formats: JPG, JPEG, PNG, WEBP, PDF, DOC, DOCX, XLS, XLSX.
+        Maximum 5 files, 5 MB each.
+    </div>
+
+</div>
+
+<!-- Selected File Previews -->
+
+<div id="filePreviewContainer" class="row g-3 mb-4">
+</div>
                             <!-- Google reCAPTCHA -->
 
                             <div class="mb-3">
@@ -221,6 +249,7 @@ unset($_SESSION['success_message']);
                             <button
                                 type="submit"
                                 class="btn btn-primary w-100"
+                                name="submit"
                             >
                                 Submit Enquiry
                             </button>
@@ -236,6 +265,215 @@ unset($_SESSION['success_message']);
         </div>
 
     </div>
+<script>
 
+const fileInput = document.getElementById('attachments');
+
+const previewContainer = document.getElementById('filePreviewContainer');
+
+const MAX_FILES = 5;
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+const allowedExtensions = [
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'pdf',
+    'doc',
+    'docx',
+    'xls',
+    'xlsx'
+];
+
+function displayFilePreviews() {
+
+    previewContainer.innerHTML = '';
+
+    const files = Array.from(fileInput.files);
+
+    files.forEach((file, index) => {
+
+        const extension = file.name.split('.').pop().toLowerCase();
+
+        const card = document.createElement('div');
+
+        card.className = 'col-md-4 col-sm-6';
+
+        const box = document.createElement('div');
+
+        box.className = 'card h-100';
+
+        const body = document.createElement('div');
+
+        body.className = 'card-body';
+
+        // File name
+        const fileName = document.createElement('p');
+
+        fileName.className = 'fw-semibold text-break mb-2';
+
+        fileName.textContent = file.name;
+
+        body.appendChild(fileName);
+
+        // File preview
+        if (['jpg', 'jpeg', 'png', 'webp'].includes(extension)) {
+
+            const image = document.createElement('img');
+
+            image.src = URL.createObjectURL(file);
+
+            image.className = 'img-fluid rounded mb-3';
+
+            image.style.maxHeight = '150px';
+
+            image.style.objectFit = 'contain';
+
+            body.appendChild(image);
+
+        } else if (extension === 'pdf') {
+
+            const pdf = document.createElement('iframe');
+
+            pdf.src = URL.createObjectURL(file);
+
+            pdf.style.width = '100%';
+
+            pdf.style.height = '150px';
+
+            pdf.className = 'mb-3 border rounded';
+
+            pdf.title = 'PDF preview';
+
+            body.appendChild(pdf);
+
+        } else {
+
+            const fileInfo = document.createElement('div');
+
+            fileInfo.className = 'bg-light rounded p-4 text-center mb-3';
+
+            const icon = document.createElement('i');
+
+            icon.className = 'bi bi-file-earmark-text display-4';
+
+            fileInfo.appendChild(icon);
+
+            const message = document.createElement('p');
+
+            message.className = 'small text-muted mb-0';
+
+            message.textContent = extension.toUpperCase() + ' document';
+
+            fileInfo.appendChild(message);
+
+            body.appendChild(fileInfo);
+
+        }
+
+        // File size
+        const fileSize = document.createElement('p');
+
+        fileSize.className = 'small text-muted';
+
+        fileSize.textContent =
+            (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+
+        body.appendChild(fileSize);
+
+        // Remove button
+        const removeButton = document.createElement('button');
+
+        removeButton.type = 'button';
+
+        removeButton.className = 'btn btn-sm btn-outline-danger';
+
+        removeButton.textContent = 'Remove';
+
+        removeButton.addEventListener('click', () => {
+
+            const dataTransfer = new DataTransfer();
+
+            files.forEach((selectedFile, fileIndex) => {
+
+                if (fileIndex !== index) {
+                    dataTransfer.items.add(selectedFile);
+                }
+
+            });
+
+            fileInput.files = dataTransfer.files;
+
+            displayFilePreviews();
+
+        });
+
+        body.appendChild(removeButton);
+
+        box.appendChild(body);
+
+        card.appendChild(box);
+
+        previewContainer.appendChild(card);
+
+    });
+
+}
+
+
+// File selection event
+
+fileInput.addEventListener('change', function () {
+
+    const files = Array.from(this.files);
+
+    // Maximum file count
+    if (files.length > MAX_FILES) {
+
+        alert('You can upload a maximum of 5 files.');
+
+        this.value = '';
+
+        previewContainer.innerHTML = '';
+
+        return;
+    }
+
+    // Validate each file
+    for (const file of files) {
+
+        const extension = file.name.split('.').pop().toLowerCase();
+
+        if (!allowedExtensions.includes(extension)) {
+
+            alert('Invalid file format: ' + file.name);
+
+            this.value = '';
+
+            previewContainer.innerHTML = '';
+
+            return;
+        }
+
+        if (file.size > MAX_FILE_SIZE) {
+
+            alert('File size cannot exceed 5 MB: ' + file.name);
+
+            this.value = '';
+
+            previewContainer.innerHTML = '';
+
+            return;
+        }
+
+    }
+
+    displayFilePreviews();
+
+});
+
+</script>
 </body>
 </html>
